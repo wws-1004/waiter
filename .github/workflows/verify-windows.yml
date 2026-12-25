@@ -1,0 +1,63 @@
+name: Verify published Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Waiter version, e.g. v0.1.0
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify published NSIS installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          $file = 'Waiter-Windows-x64-Setup.exe'
+          gh release download $env:TAG --pattern $file --pattern SHA256SUMS
+          if ($LASTEXITCODE) { throw 'Release download failed' }
+          $digest = (Get-FileHash -Algorithm SHA256 $file).Hash
+          if ((Get-Content SHA256SUMS) -notcontains "$digest  $file") { throw 'Installer checksum mismatch' }
+      - name: Install and exercise the bundled Node runtime
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Waiter'
+          $setup = Start-Process .\Waiter-Windows-x64-Setup.exe -ArgumentList "/S /D=$root" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "NSIS error $($setup.ExitCode)" }
+          Get-ChildItem $root -Name
+          & "$root\host\node.exe" scripts/native-smoke.mjs "$root\host" "$root\web"
+          if ($LASTEXITCODE) { throw 'Offline OpenCode test failed' }
+      - name: Launch Waiter and check the local service
+        shell: pwsh
+        run: |
+          $env:WAITER_HOME = Join-Path $env:RUNNER_TEMP 'test-data'
+          $app = Start-Process "$env:RUNNER_TEMP\Waiter\waiter.exe" -PassThru
+          try {
+            for ($i = 0; $i -lt 25; $i++) {
+              Start-Sleep -Seconds 2
+              if ($app.HasExited) { throw "Desktop app exited with code $($app.ExitCode)" }
+              $node = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id) AND Name = 'node.exe'" | Select-Object -First 1
+              if (!$node) { continue }
+              $socket = Get-NetTCPConnection -State Listen -OwningProcess $node.ProcessId -ErrorAction SilentlyContinue | Select-Object -First 1
+              if (!$socket) { continue }
+              if ($socket.LocalAddress -ne '127.0.0.1') { throw 'Unexpected service address' }
+              $url = "http://127.0.0.1:$($socket.LocalPort)"
+              $health = Invoke-RestMethod "$url/api/health"
+              if (!$health.ok -or (Invoke-WebRequest $url).StatusCode -ne 200) { throw 'Unhealthy service' }
+              Write-Host "Waiter started with $($health.engine)"
+              return
+            }
+            throw 'Service startup timeout'
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
