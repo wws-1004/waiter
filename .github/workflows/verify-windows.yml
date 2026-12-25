@@ -35,12 +35,12 @@ jobs:
           $setup = Start-Process .\Waiter-Windows-x64-Setup.exe -ArgumentList "/S /D=$root" -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "NSIS error $($setup.ExitCode)" }
           Get-ChildItem $root -Name
+          & "$root\host\node.exe" -e "const f=require('node:fs'),p=require('node:os').tmpdir(); console.log({temp:p,sync:f.realpathSync(p),native:f.realpathSync.native(p)})"
           & "$root\host\node.exe" scripts/native-smoke.mjs "$root\host" "$root\web"
           if ($LASTEXITCODE) { throw 'Offline OpenCode test failed' }
       - name: Launch Waiter and check the local service
         shell: pwsh
         run: |
-          $env:WAITER_HOME = Join-Path $env:RUNNER_TEMP 'test-data'
           $app = Start-Process "$env:RUNNER_TEMP\Waiter\waiter.exe" -PassThru
           try {
             for ($i = 0; $i -lt 25; $i++) {
@@ -54,7 +54,15 @@ jobs:
               $url = "http://127.0.0.1:$($socket.LocalPort)"
               $health = Invoke-RestMethod "$url/api/health"
               if (!$health.ok -or (Invoke-WebRequest $url).StatusCode -ne 200) { throw 'Unhealthy service' }
-              Write-Host "Waiter started with $($health.engine)"
+              $request = @{ projectId='demo'; modelId='demo'; text='read README' } | ConvertTo-Json
+              $task = Invoke-RestMethod "$url/api/run" -Method Post -Headers @{'X-Waiter'='1'} -Body $request -ContentType 'application/json'
+              for ($attempt=0; $attempt -lt 60; $attempt++) {
+                if (!(Invoke-RestMethod "$url/api/state").live) { break }
+                Start-Sleep -Seconds 1
+              }
+              $reply = (Invoke-RestMethod "$url/api/chats/$($task.id)").messages[-1]
+              if ($reply.error -or $reply.steps.status -notcontains 'done') { throw "Demo failed: $($reply.error)" }
+              Write-Host "Waiter started with $($health.engine) and read the sample file"
               return
             }
             throw 'Service startup timeout'

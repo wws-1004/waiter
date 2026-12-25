@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join, resolve } from 'node:path'
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -10,7 +10,9 @@ const host = resolve(process.argv[2] ?? 'dist/native-host')
 const web = resolve(process.argv[3] ?? 'apps/web/dist')
 assert.equal(fileURLToPath(pathToFileURL(process.execPath)),join(host,process.platform === 'win32'?'node.exe':'node'))
 const { build } = await import(pathToFileURL(join(host, 'app.js')).href)
-const data = await mkdtemp(join(tmpdir(), 'waiter-host-'))
+// On Windows the runner's TEMP may use an 8.3 alias. Exercise the canonical
+// user directory the desktop application receives from the OS.
+const data = await realpath(await mkdtemp(join(tmpdir(), 'waiter-host-')))
 try {
   const server = await build(data, web)
   const request = async (url, payload) => {
