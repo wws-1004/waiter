@@ -7,6 +7,12 @@
 
 ![Waiter 工作台](docs/landing.png)
 
+**项目和聊天放在一起。** 打开一个目录，就能在它下面新建任务、翻看历史，或从聊天里定位相关文件。
+
+**先读懂代码，再决定怎么改。** 用只读分析梳理陌生项目，或允许自动阅读，保留对命令和写入的逐次确认。
+
+**一台电脑就能运行。** 可选本地模型或在线接口，支持从 Figma、文档和手绘草图引入上下文。手机配对后可以查看进度和传回草稿。
+
 ## 安装
 
 | 平台 | 下载 | 如何打开 |
@@ -14,6 +20,7 @@
 | macOS 13+ · Apple Silicon | [Waiter-macOS-arm64.zip](https://github.com/wws-1004/waiter/releases/latest/download/Waiter-macOS-arm64.zip) | 解压后把 Waiter.app 移到「应用程序」 |
 | Windows x64 | [Waiter-Windows-x64-Setup.exe](https://github.com/wws-1004/waiter/releases/latest/download/Waiter-Windows-x64-Setup.exe) | 运行安装程序，按向导完成安装 |
 | Web | [下载源码](https://github.com/wws-1004/waiter/archive/refs/heads/main.zip) | 按下方「从源码运行」启动本地服务 |
+| Android · ARM64 | [下载调试 APK](https://github.com/wws-1004/waiter/releases/latest/download/Waiter-android-arm64-debug.apk) | 安装测试版，输入电脑端显示的配对地址。也可直接使用浏览器 |
 | 手机浏览器 | 免安装 | 在电脑端打开一条聊天，点击右上角的「手机查看」 |
 | iOS 模拟器 · ARM64 | [模拟器测试包](https://github.com/wws-1004/waiter/releases/latest/download/Waiter-iOS-Simulator-arm64.zip) | 解压后拖入运行中的 Xcode 模拟器。iPhone 真机请使用浏览器配对 |
 
@@ -25,6 +32,13 @@
 2. **连接自己的模型。** 点击「模型连接 → 添加模型」。如果已经用 Ollama 运行了支持工具调用的本地模型，点「检测本机模型」后保存。也可配置 DeepSeek、OpenAI 或其他兼容流式 Chat Completions 的服务。接口地址填写到 `/v1` 等基础路径，模型 ID 使用服务商实际提供的名称。
 3. **打开项目。** 从左栏「项目」旁的文件夹按钮选择可信目录。在项目右侧点击新建图标，聊天会缩进显示在所属项目下。用搜索框按项目名或聊天标题检索历史。
 4. **从只读模式开始。** 输入 `/read 帮我梳理登录流程，列出入口文件和关键函数`。这一轮自动阅读允许范围内的项目内容，禁用终端和写入。下一条消息恢复普通权限。
+
+<details>
+<summary>查看添加模型的入口</summary>
+
+![模型连接与添加模型按钮](docs/connect.png)
+
+</details>
 
 ![示例任务的文件读取、工具进度和回复](docs/conversation.png)
 
@@ -60,9 +74,12 @@
 
 ## 手机接力
 
-<img src="docs/phone.png" width="270" alt="手机查看同一条聊天并传回草稿">
+<p>
+  <img src="docs/pairing.png" width="255" alt="iPhone 16 模拟器中的连接页">
+  <img src="docs/phone.png" width="255" alt="手机查看同一条聊天并传回草稿">
+</p>
 
-电脑和手机连接同一个可信 Wi-Fi。打开电脑端的「手机查看 → 开启手机配对」，在手机浏览器访问显示的地址，输入六位配对码。现在可以查看这条聊天的进度、整理笔记，或用手机写草稿。电脑端选择「加入草稿」并核对后再发送。手机没有执行命令或批准工具的接口。
+电脑和手机连接同一个可信 Wi-Fi。打开电脑端的「手机查看 → 开启手机配对」，在手机应用的「连接 Waiter」页填入电脑显示的地址，或用手机浏览器打开该地址。输入六位配对码。现在可以查看这条聊天的进度、整理笔记，或用手机写草稿。电脑端选择「加入草稿」并核对后再发送。手机没有执行命令或批准工具的接口。
 
 配对码 5 分钟内有效且只能使用一次，分享最长持续 30 分钟，可提前结束。使用局域网 HTTP 明文传输，请勿在公共网络中使用或分享敏感会话。电脑端需保持运行。
 
@@ -104,5 +121,7 @@ node scripts/studio-smoke.mjs
 | `npm run build:desktop` | macOS 应用或 Windows NSIS 安装程序，位于 `src-tauri/target/release/bundle` |
 | `npm run build:ios-sim` | Apple Silicon 上的模拟器 ZIP，需 Xcode、Python 3 和 Rust 目标 `aarch64-apple-ios-sim` |
 | `npm run build:android` | ARM64 调试 APK，需 JDK 21、Android SDK、NDK 和 Rust 目标 `aarch64-linux-android` |
+
+若 Android 原生库已生成，但 Gradle 模板依赖暂时不可用的 SDK 37，可安装 SDK 36 和 Build Tools 35.0.0 后执行 `npm run assemble:android36`。
 
 构建和发布过程见 [Release Waiter 工作流](.github/workflows/release.yml)。
