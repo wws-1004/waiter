@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../dist/native-host/": "host/",
+      "../apps/web/dist/": "web/"
+    }
+  }
+}

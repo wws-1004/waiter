@@ -1,0 +1,46 @@
+# Dependencies and generated files
+node_modules/
+dist/
+target/
+src-tauri/gen/
+release/
+build/
+.cache/
+.vite/
+*.tsbuildinfo
+*.log
+*.tgz
+*.zip
+*.apk
+*.ipa
+*.dmg
+*.exe
+*.msi
+
+# Local workspaces, model credentials and signing material
+.env
+.env.*
+!.env.example
+.npmrc
+.waiter/
+.opencode/
+*.sqlite*
+*.db*
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.key
+*.mobileprovision
+local.properties
+key.properties
+
+# Editors and tests
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+coverage/
+test-results/
+playwright-report/
