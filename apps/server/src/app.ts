@@ -83,12 +83,13 @@ export async function build(dataDir:string,webRoot:string){
  const model=(key:string)=>key==='demo'?demo:must<Model>('model',key)
  const publicChat=({engineId,...c}:Chat)=>c
  const snapshot=(key:string)=>{
-  const {title,modelName,updated}=chat(key)
+  const {title,modelId,modelName,modelCode,updated}=chat(key)
+  const code = modelId==='demo' ? undefined : modelCode ?? db.get<Model>('model',modelId)?.model
   const messages=db.messages(key)
   if(active?.chatId===key)messages.push(active.reply)
-  return {title,modelName,updated,running:active?.chatId===key,messages:messages.map(({steps,...m})=>({...m,steps:steps.map(s=>({...s,detail:''}))}))}
+  return {title,modelName,modelCode:code,updated,running:active?.chatId===key,messages:messages.map(({steps,...m})=>({...m,steps:steps.map(s=>({...s,detail:''}))}))}
  }
- app.get('/api/health',async()=>({ok:true,engine:'@opencode/sdk',version:'0.1.0'}))
+ app.get('/api/health',async()=>({ok:true,engine:'@opencode/sdk',version:'0.1.1'}))
  app.get('/api/state',async()=>({
   projects:db.all<Project>('project'),chats:db.all<Chat>('chat').map(publicChat),
   models:[demo,...db.all<Model>('model').map(m=>({...m,hasKey:db.keys.has(m.id)}))],
@@ -196,6 +197,7 @@ export async function build(dataDir:string,webRoot:string){
    id:randomUUID(),projectId:p.id,modelId:m.id,modelName:m.name,updated:Date.now(),title:input.text.split('\n')[0].slice(0,46)}
   if(c.projectId!==p.id||c.modelId!==m.id)throw new Problem('切换项目或模型后请新建任务')
   if(active)throw new Problem('已有任务运行中，请先等待或停止',409)
+  if(!m.demo)c.modelCode=m.model
   c.updated=Date.now();db.put('chat',c)
   db.append(c.id,msg('user',input.text))
   const task:Active={chatId:c.id,cancel:new AbortController(),reply:msg('assistant'),pending:new Map()}

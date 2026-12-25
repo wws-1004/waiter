@@ -76,6 +76,7 @@ export default function App(){
  const selected=data.chats.find(c=>c.id===cid)
  const project=data.projects.find(p=>p.id===(selected?.projectId??pid))||data.projects.find(p=>p.id==='demo')
  const model=data.models.find(m=>m.id===(selected?.modelId??mid))||(!selected?data.models[0]:undefined)
+ const modelCode=selected?.modelCode??(model?.demo?undefined:model?.model)
  const permissionKey=project&&model&&!model.demo?'waiter.read.'+project.id+'.'+model.id:undefined
  const [,refreshPermission]=useState(0)
  const autoRead=!!permissionKey&&localStorage.getItem(permissionKey)==='1'
@@ -169,9 +170,12 @@ export default function App(){
  <Item action={()=>show('rename')}><Pencil/>重命名</Item><Item action={()=>show('share')}><MonitorSmartphone/>手机查看</Item>
  <Item action={()=>exportText(selected.title,transcript)}><Download/>导出 Markdown</Item>
  <Item action={()=>show('remove')}><Trash2/>移除任务</Item></MenuBox>
- const modelMenu=<MenuBox side="top" button={<button className="control model" title="选择模型"><Box/><span className="ellipse">{model?.name||'连接已移除'}</span><ChevronDown/></button>}>
+ const modelMenu=<MenuBox side="top" button={<button className="control model" title="选择模型"><Box/><span className="ellipse">{model?(modelCode||model.name):'连接已移除'}</span><ChevronDown/></button>}>
  <small>{selected?'切换模型将新建任务':'选择模型'}</small>
- {data.models.map(m=><Item key={m.id} action={()=>useModel(m)}><Box/><span className="ellipse">{m.name}</span>{m.id===model?.id&&<Check className="ml-auto"/>}</Item>)}
+ {data.models.map(m=><Item key={m.id} action={()=>useModel(m)}><Box/><span className="model-option ellipse" title={m.demo?m.name:m.model}>
+ <span className="ellipse">{m.demo?m.name:m.model}</span>
+ {!m.demo&&m.name!==m.model&&<small className="ellipse">{m.name}</small>}
+ </span>{m.id===model?.id&&<Check className="ml-auto"/>}</Item>)}
  <hr/><Item action={()=>show('models')}><SlidersHorizontal/>管理模型</Item></MenuBox>
  const invalid=!model||(project?.id!=='demo'&&model?.demo)
  const inspecting=!model?.demo&&/^\/read(?:\s|$)/.test(draft.trimStart())
@@ -238,7 +242,7 @@ export default function App(){
  <div className="suggestions">{prompts.map(p=><button key={p.label} onClick={()=>{write(p.label==='分析项目'&&!model?.demo?'/read '+p.value:p.value);focus()}}><p.icon style={{color:p.tone}}/>{p.label}</button>)}</div>
  </section></div>:<>
  <div className="conversation" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<100}}>
- <History messages={allMessages} running={!!live}/></div>
+ <History messages={allMessages} modelCode={modelCode} running={!!live}/></div>
  <div className="bottom">{composer}</div></>}
  <div className="statusbar"><span className={'dot'+(!online?' off':'')}></span>{online?'本地运行':'服务离线'}<span className="sep">·</span>OpenCode
  {model?.demo&&<button className="demoInfo" onClick={()=>show('models')}>演示模式 · 预设回复 <ArrowUpRight/></button>}</div>

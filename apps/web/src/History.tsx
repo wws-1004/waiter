@@ -15,11 +15,11 @@ export function Tool({step:s}:{step:Step}){
  </button>
  {open&&<pre>{s.detail}</pre>}</div>
 }
-export function History({messages,running=false,remote=false}:{messages:Message[];running?:boolean;remote?:boolean}){
+export function History({messages,modelCode,running=false,remote=false}:{messages:Message[];modelCode?:string;running?:boolean;remote?:boolean}){
  return <div className="history">{messages.map((m,i)=>{
   const live=running&&i===messages.length-1
   return m.role==='user'?<div className="question" key={m.id}>{m.text}</div>:<article key={m.id}>
-  <div className="author"><img src="/waiter.svg" alt=""/>Waiter{live&&<LoaderCircle className="spin"/>}</div>
+  <div className="author"><img src="/waiter.svg" alt=""/>Waiter{modelCode&&<span className="model-code ellipse" title={'请求模型 · '+modelCode}>{modelCode}</span>}{live&&<LoaderCircle className="spin"/>}</div>
   {m.steps.map(step=><Tool key={step.id} step={step}/>)}
   {live&&!m.text&&<div className="waiting">{m.steps.length?'正在处理工具结果':'正在思考'}<span>…</span></div>}
   {!!m.text&&<div className="md"><Suspense fallback={<div>{m.text}</div>}><MessageBody text={m.text} remote={remote}/></Suspense></div>}

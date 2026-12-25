@@ -1,7 +1,7 @@
 import {create} from 'zustand'
 export type Project={id:string;name:string;path:string}
 export type Model={id:string;model:string;name:string;baseUrl:string;demo?:boolean;hasKey?:boolean}
-export type Chat={id:string;title:string;projectId:string;modelId:string;modelName:string;updated:number}
+export type Chat={id:string;title:string;projectId:string;modelId:string;modelName:string;modelCode?:string;updated:number}
 export type Step={id:string;name:string;status:'running'|'done'|'error';detail:string}
 export type Message={at:number;role:'user'|'assistant';id:string;text:string;steps:Step[];error?:string}
 export type Share={url:string;code:string;chatId:string;expires:number;draft?:string}

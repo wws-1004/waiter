@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { Model } from './engine/index.js'
 
 export interface Project { id:string; name:string; path:string }
-export interface Chat { id:string; title:string; projectId:string; modelId:string; modelName:string; updated:number; engineId?:string }
+export interface Chat { id:string; title:string; projectId:string; modelId:string; modelName:string; modelCode?:string; updated:number; engineId?:string }
 export interface Step {id:string;name:string;detail:string;status:'running'|'done'|'error'}
 export interface Message {id:string; at:number; role:'user'|'assistant'; text:string; steps:Step[]; error?:string}
 export const demo:Model={id:'demo', name:'本地演示',baseUrl:'',model:'demo',demo:true}

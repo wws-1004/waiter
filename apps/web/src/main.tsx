@@ -13,7 +13,7 @@ import {ArrowUp, Download} from 'lucide-react'
 
 function Mobile({link}:{link:boolean}){
  const [draft,write]=useState(''),[files,attach]=useState<FilePreview[]>([]),[loading,busy]=useState(false)
- const [addr,set]=useState(''),[token,auth]=useState(sessionStorage.getItem('waiter.viewer')||''),[err,error]=useState(''),[data,refresh]=useState<{title:string;messages:Message[];running:boolean}>()
+ const [addr,set]=useState(''),[token,auth]=useState(sessionStorage.getItem('waiter.viewer')||''),[err,error]=useState(''),[data,refresh]=useState<{title:string;modelCode?:string;messages:Message[];running:boolean}>()
  useEffect(()=>{
  if(!token||link)return
  let ok=true, timer=0
@@ -47,7 +47,7 @@ function Mobile({link}:{link:boolean}){
    }catch(e){toast(e)}finally{busy(false)}
  }
  return <div className="mobile">
- {data?<><header className="top"><img src="/waiter.svg" width="27"/><b className="ellipse">{data.title}</b><small className="ml-auto">{data.running?'运行中':'已配对'}</small><button className="icon" title="导出聊天" onClick={()=>exportText(data.title,transcript)}><Download/></button></header><History messages={data.messages} running={data.running} remote/>
+ {data?<><header className="top"><img src="/waiter.svg" width="27"/><b className="ellipse">{data.title}</b><small className="ml-auto">{data.running?'运行中':'已配对'}</small><button className="icon" title="导出聊天" onClick={()=>exportText(data.title,transcript)}><Download/></button></header><History messages={data.messages} modelCode={data.modelCode} running={data.running} remote/>
  <div className="handoff composer">
  {files.map((f,i)=><button key={i} className="ellipse attachment" onClick={()=>attach(files.filter(x=>x!==f))}>{f.path} ×</button>)}
  <textarea value={draft} onChange={e=>write(e.target.value)} placeholder="写一条草稿，在电脑上确认发送" maxLength={30000}/>

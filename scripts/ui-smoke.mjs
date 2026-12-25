@@ -86,9 +86,11 @@ try{
  assert.equal(saved.hasKey, true)
  assert.equal(saved.apiKey, undefined)
  assert.equal(saved.baseUrl, 'https://api.deepseek.com/v1')
- await p.locator('.model').filter({hasText:'Example Model'}).waitFor()
+ await p.locator('.model').filter({hasText:'deepseek-v4-pro'}).waitFor()
  await p.reload()
- await p.locator('.model').filter({hasText:'Example Model'}).waitFor()
+ await p.locator('.model').filter({hasText:'deepseek-v4-pro'}).waitFor()
+ await p.getByTitle('选择模型').click()
+ await p.locator('.model-option').filter({hasText:'deepseek-v4-pro'}).getByText('Example Model').waitFor()
  for (const headers of [{ origin: base }, { origin: dev, 'sec-fetch-site': 'cross-site' }]) {
    const rejected = await p.request.post(dev + '/api/models', {
      headers: { ...headers, 'x-waiter': '1' }, data: {},

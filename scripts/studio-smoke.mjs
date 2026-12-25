@@ -98,7 +98,7 @@ try{
  await phone.close()
  await post('models',{baseUrl:'http://127.0.0.1:11434/v1',name:'本地模型',model:'fixture'})
  await p.getByTitle('选择模型').click()
- await click('本地模型')
+ await p.locator('.model-option').filter({hasText:'本地模型'}).click()
  await p.getByTitle('工具权限').click()
  await p.locator('.pick-line').nth(1).click()
  await p.getByTitle('工具权限').click()

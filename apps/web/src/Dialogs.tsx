@@ -93,7 +93,7 @@ export function Dialogs({autoRead,setAutoRead,workspace,data,reload,current,mode
  <button className="setting" onClick={()=>show('models')}><SlidersHorizontal/>模型连接<ChevronRight className="ml-auto"/></button>
  <button className="setting" onClick={()=>show('permission')}><ShieldCheck/>工具权限<ChevronRight className="ml-auto"/></button>
  <label className="setting"><Monitor/>深色模式<input type="checkbox" checked={dark} onChange={()=>{ui.setState({dark:!dark});localStorage.setItem('waiter.mode',dark?'light':'dark')}}/></label>
- <div className="about"><img src="/waiter.svg" alt=""/>Waiter 0.1.0 <small>OpenCode SDK 2.6.7 · 本地运行</small></div></Frame>
+ <div className="about"><img src="/waiter.svg" alt=""/>Waiter 0.1.1 <small>OpenCode SDK 2.6.7 · 本地运行</small></div></Frame>
  if(dialog==='permission'){
  const connection=data.models.find(m=>m.id===model)
  return <Frame title="工具权限">

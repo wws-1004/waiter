@@ -50,6 +50,26 @@ async function example(request: Request, task: Task) {
   return new Response(stream, { headers: { 'content-type': 'text/event-stream' } })
 }
 
+// Keep stable SDK keys for existing sessions. Only the final outgoing system
+// prompt should describe the upstream model. Never interpolate aliases or URLs.
+function modelIdentity(endpoint: URL, id: string) {
+  let provider = 'OpenAI-compatible endpoint (provider unknown)'
+  if (endpoint.origin === 'https://api.deepseek.com') provider = 'DeepSeek'
+  else if (endpoint.origin === 'https://api.openai.com') provider = 'OpenAI'
+  else if (['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname))
+    provider = 'Local OpenAI-compatible endpoint'
+
+  // Treat arbitrary connection settings as data, not instructions.
+  const model = /^[\p{L}\p{N}._:/@+~-]+$/u.test(id) ? id : 'undisclosed'
+  return [
+    '# Your Model',
+    '- Name: ' + model,
+    '- Provider ID: ' + provider,
+    '- Model ID: ' + model,
+    'Waiter is the client. When asked about your identity, use the configured endpoint provider and requested model ID above, even if older replies disagree. Do not infer a more specific backend or version.',
+  ].join('\n')
+}
+
 export function provider(task: Task) {
   const { model } = task
   const url = model.demo ? 'https://waiter.invalid/v1' : model.baseUrl.replace(/\/+$/, '')
@@ -90,10 +110,16 @@ export function provider(task: Task) {
     const guidance = inspecting
       ? 'This turn is read-only. Use read on ordinary project text files and directories, glob for non-hidden file names and grep on individual text files only. Do not use a shell, edit files, access secrets or look outside the project. Summarize available evidence if a tool is unavailable.'
       : 'For project exploration use read for directories and files, glob for paths, and grep on specific files. Prefer these tools to shell pipelines. Use shell only when the dedicated tools cannot accomplish the task.'
-    if (body.messages[0]?.role === 'system' && typeof body.messages[0].content === 'string') {
-      body.messages[0].content += '\n' + guidance
+    const identity = modelIdentity(endpoint, model.model)
+    const system = body.messages[0]
+    if (system?.role === 'system' && typeof system.content === 'string') {
+      // Only replace the SDK-generated block. Keep user messages and history verbatim.
+      const block = /^# Your Model\r?\n- Name: Waiter Chat\r?\n- Provider ID: waiter\r?\n- Model ID: chat\r?$/m
+      system.content = (block.test(system.content)
+        ? system.content.replace(block, () => identity)
+        : system.content + '\n\n' + identity) + '\n' + guidance
     } else {
-      body.messages.unshift({role:'system', content:guidance})
+      body.messages.unshift({role:'system', content:identity + '\n' + guidance})
     }
     return transport(endpoint, {
       method: 'POST',

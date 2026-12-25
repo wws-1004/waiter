@@ -49,6 +49,8 @@ main{background:var(--bg);border-radius:20px 0 0 20px;border-left:1px solid var(
 .statusbar{font-size:11px;padding:0 23px 12px}
 .question{background:var(--tint);color:var(--ink);border-radius:19px 19px 5px 19px;padding:11px 17px}
 .author img{width:22px}
+.author .model-code{color:var(--mid);font-weight:400;font-size:12px;border-left:1px solid var(--border);padding-left:9px;line-height:1.25}
+.popup .model-option small{padding:2px 0 0;color:var(--faint);font-size:12px}
 .history{font-size:15px;line-height:1.85}
 .bottom{padding-bottom:12px}
 .popup{border-radius:17px;padding:7px;max-height:min(66dvh,var(--radix-popover-content-available-height,66dvh))}
