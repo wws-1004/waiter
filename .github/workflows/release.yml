@@ -8,6 +8,10 @@ on:
         description: Rebuild the Android preview only
         type: boolean
         default: false
+      android_release:
+        description: Optional existing release tag for the Android preview
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -66,12 +70,18 @@ jobs:
             manager="$(find "$ANDROID_HOME" -type f -name sdkmanager | sort -V | tail -1)"
           fi
           test -x "$manager"
-          "$manager" 'platforms;android-37' 'build-tools;37.0.0' 'ndk;28.2.13676358'
+          "$manager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358'
           export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           export ANDROID_NDK_HOME="$NDK_HOME"
-          npm run build:android
-          apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*debug*.apk' | head -1)"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          if npm run build:android; then
+            apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*debug*.apk' | head -1)"
+          else
+            # The generated Gradle project may require API 37 before it is available.
+            # This step requires a fresh native library from the same clean checkout.
+            npm run assemble:android36
+            apk=dist/Waiter-android-arm64-debug.apk
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           cp "$apk" out/Waiter-android-arm64-debug.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -112,3 +122,33 @@ jobs:
           test -s Waiter-Windows-x64-Setup.exe
           sha256sum Waiter-* > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Waiter $GITHUB_REF_NAME" --notes '本地编程助手。macOS 适用于 Apple Silicon，Windows 适用于 x64。桌面包未公证或商业签名。移动端为测试构建。' Waiter-* SHA256SUMS
+
+  publish-android:
+    if: github.ref == 'refs/heads/main' && inputs.android_only && inputs.android_release != ''
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: waiter-ubuntu-latest
+          path: packages
+      - name: Add the verified Android preview to an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.android_release }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          git diff --exit-code "refs/tags/$TAG" HEAD -- apps src-tauri package.json package-lock.json scripts/native-android.mjs
+          cd packages
+          gh release download "$TAG" --pattern SHA256SUMS
+          apk=Waiter-android-arm64-debug.apk
+          test -s "$apk"
+          sha256sum "$apk" >> SHA256SUMS
+          gh release upload "$TAG" "$apk"
+          gh release upload "$TAG" SHA256SUMS --clobber
