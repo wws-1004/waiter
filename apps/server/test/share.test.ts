@@ -134,3 +134,22 @@ test('手机配对后只能暂存一份草稿，不能直接发送任务',async 
   assert.equal(share.info()?.draft,undefined)
   assert.equal((await share.app.inject({method:'POST',url:'/api/run',headers:{...headers,authorization:'Bearer '+token},payload:{}})).statusCode,404)
 })
+
+test('只有电脑明确授权时，配对手机才能删除当前会话', async t=>{
+  const share=await fixture(t)
+  let deleted=0
+  const remove=()=>{deleted++;return Promise.resolve()}
+  const request=(token:string)=>share.app.inject({
+    method:'DELETE',url:'/api/view',headers:{...headers,authorization:'Bearer '+token}
+  })
+  const first=await share.start('a',()=>({}))
+  const oldToken=(await share.pair(first.code)).json().token
+  assert.equal((await request(oldToken)).statusCode,404)
+  const next=await share.start('b',()=>({}),()=>{},remove)
+  const token=(await share.pair(next.code)).json().token
+  assert.equal((await request(oldToken)).statusCode,401)
+  assert.equal(deleted,0)
+  assert.equal((await request(token)).statusCode,200)
+  assert.equal(deleted,1)
+  assert.equal(share.info(),null)
+})

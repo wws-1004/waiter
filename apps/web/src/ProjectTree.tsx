@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
-import { ChevronRight, Folder, FolderOpen, LoaderCircle, ShieldCheck, SquarePen } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { Ellipsis, Trash2, Pencil, FolderMinus, ChevronRight, Folder, FolderOpen, LoaderCircle, ShieldCheck, SquarePen } from 'lucide-react'
 import type { Chat, Project, State } from './api'
 
 function age(updated: number) {
@@ -16,9 +17,10 @@ type Props = {
   chatId?: string
   open: (chat: Chat) => void
   create: (project: Project) => void
+  actions: (item:Chat|Project,action:'rename'|'remove'|'closeProject')=>void
 }
 
-export function ProjectTree({ data, projectId, chatId, open, create }: Props) {
+export function ProjectTree({ data, projectId, chatId, open, create, actions }: Props) {
   const [closed, setClosed] = useState(() => new Set<string>())
   function toggle(id: string, collapse: boolean) {
     setClosed(prev => {
@@ -42,6 +44,22 @@ export function ProjectTree({ data, projectId, chatId, open, create }: Props) {
     for (const group of result.values()) group.sort((a,b) => b.updated - a.updated)
     return result
   }, [data.chats])
+  function menu(item:Chat|Project,busy:boolean){
+    const chat='projectId' in item
+    const label=chat?'会话操作 · '+item.title:'项目操作 · '+item.name
+    return <Popover.Root><Popover.Trigger asChild>
+      <button className="icon row-more" title={label} aria-label={label}><Ellipsis/></button>
+    </Popover.Trigger><Popover.Portal>
+      <Popover.Content align="start" sideOffset={4} collisionPadding={10} className="popup row-actions" onCloseAutoFocus={e=>e.preventDefault()}>
+        {chat&&<Popover.Close className="line" onClick={()=>actions(item,'rename')}><Pencil/>重命名</Popover.Close>}
+        <Popover.Close className={'line'+(chat?' delete-action':'')} disabled={busy}
+          onClick={()=>actions(item,chat?'remove':'closeProject')}>
+          {chat?<Trash2/>:<FolderMinus/>}{chat?'删除会话':'移除项目'}
+        </Popover.Close>
+        {busy&&<small>请先停止正在运行的会话</small>}
+      </Popover.Content>
+    </Popover.Portal></Popover.Root>
+  }
   return <nav className="project-list" aria-label="项目与聊天">
     {data.projects.map(project => {
       const chats = groups.get(project.id) ?? []
@@ -59,20 +77,24 @@ export function ProjectTree({ data, projectId, chatId, open, create }: Props) {
             onClick={() => chats.length ? toggle(project.id, expanded) : start()}>
             {expanded && chats.length ? <FolderOpen/> : <Folder/>}
             <span className="ellipse">{project.name}</span>
-            {project.id === 'demo' && <em>示例</em>}
+
             {!expanded && active && (waiting ? <ShieldCheck className="needs-approval"/> : <LoaderCircle className="spin"/>)}
             {!expanded && <ChevronRight className="folded"/>}
           </button>
           <button className="icon create-chat" title={'在 ' + project.name + ' 新建聊天'} onClick={start}><SquarePen/></button>
+          {menu(project,active)}
         </div>
         {expanded && chats.map(chat => {
           const running = data.live?.chatId === chat.id
-          return <button key={chat.id} className={'nav thread' + (chat.id === chatId ? ' active' : '')}
+          return <div key={chat.id} className={'thread-row'+(chat.id===chatId?' selected':'')}>
+            <button className={'nav thread' + (chat.id === chatId ? ' active' : '')}
             title={chat.title} aria-current={chat.id === chatId ? 'page' : undefined} onClick={() => open(chat)}>
             <span className="ellipse">{chat.title}</span>
             {running ? waiting ? <ShieldCheck className="needs-approval" aria-label="等待授权"/> :
               <LoaderCircle className="spin" aria-label="运行中"/> : <time>{age(chat.updated)}</time>}
-          </button>
+            </button>
+            {menu(chat,running)}
+          </div>
         })}
       </section>
     })}

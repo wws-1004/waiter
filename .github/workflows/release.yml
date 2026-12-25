@@ -121,7 +121,7 @@ jobs:
           test -s Waiter-macOS-arm64.zip
           test -s Waiter-Windows-x64-Setup.exe
           sha256sum Waiter-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Waiter $GITHUB_REF_NAME" --notes '本地编程助手。macOS 适用于 Apple Silicon，Windows 适用于 x64。桌面包未公证或商业签名。移动端为测试构建。' Waiter-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Waiter $GITHUB_REF_NAME" --notes 'Waiter · macOS 适用于 Apple Silicon，Windows 适用于 x64。桌面包未公证或商业签名。移动端为测试构建。' Waiter-* SHA256SUMS
 
   publish-android:
     if: github.ref == 'refs/heads/main' && inputs.android_only && inputs.android_release != ''

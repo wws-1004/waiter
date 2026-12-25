@@ -1,4 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import type { OpenCode as Engine } from '@opencode/sdk'
 import type { FromWorker, Task, ToWorker } from './index.js'
@@ -30,18 +30,26 @@ function safeError(error: unknown, model: Task['model']) {
 const read = ['read', 'glob', 'grep']
 const normal = [...read, 'shell', 'edit']
 
-async function canReadSample(directory: string) {
-  const file = join(directory, 'README.md')
-  const info = await lstat(file).catch(() => null)
-  return info?.isFile() && info.nlink === 1 && info.size <= 32 * 1024 && await realpath(file) === file
+// Session IDs come from Waiter's database, never from a caller-supplied path.
+async function removeSession(dataDir: string, sessionID: string) {
+  const offline = async (): Promise<never> => { throw new Error('禁止联网') }
+  globalThis.fetch = offline
+  const {OpenCode}=await import('@opencode/sdk')
+  const oc=await OpenCode.create({
+    database:{path:join(dataDir,'sessions.sqlite')},
+    config:{project:false,claude:false}, instructions:{claude:false},
+    fs:{filewatcher:false,fff:false}, models:{fetch:false}, fetch:offline,
+  })
+  try {
+    await oc.sessions.remove({sessionID})
+  } catch(error) {
+    if ((error as {status?:number}).status !== 404) throw error
+  } finally { await oc.close() }
 }
 
 async function execute(task: Task) {
   const { model, dataDir, directory } = task
   if (await realpath(directory).catch(()=>null) !== directory) throw new Error('项目目录已更改，请重新选择。')
-  if (model.demo && directory !== resolve(dataDir, '..', 'waiter-demo'))
-    throw new Error('演示只支持示例项目。请先连接本地或其他兼容模型。')
-
   const { config, fetch, selection } = provider(task)
   globalThis.fetch = fetch
   const { OpenCode } = await import('@opencode/sdk')
@@ -55,8 +63,8 @@ async function execute(task: Task) {
     fetch,
   })
   try {
-    const inspecting = !model.demo && readOnly(task.text)
-    const actions = model.demo ? ['read'] : inspecting ? read : normal
+    const inspecting = readOnly(task.text)
+    const actions = inspecting ? read : normal
     const permissions = [
       { action: '*', resource: '*', effect: 'deny' as const },
       ...actions.map(action => ({ action, resource: '*', effect: 'ask' as const })),
@@ -129,10 +137,7 @@ async function execute(task: Task) {
           const { id, action, resources, source } = event.data
           const tool = source && tools.get(source.id)
           let allowed = false
-          if (model.demo) {
-            allowed = action === 'read' && tool?.name === 'read' && tool.args?.path === join(directory, 'README.md')
-              && resources.length === 1 && resources[0] === 'README.md' && !!await canReadSample(directory)
-          } else if (actions.includes(action) && tool && [...normal, 'write'].includes(tool.name)) {
+          if (actions.includes(action) && tool && [...normal, 'write'].includes(tool.name)) {
             // Mark only worker-verified read requests as eligible for project-scoped consent.
             const checked = await projectReading(directory, action, resources, tool)
             abort.signal.throwIfAborted()
@@ -175,10 +180,11 @@ process.on('message', async (message: ToWorker) => {
   if (message.type === 'cancel') return stop()
   if (message.type === 'decision') return decisions.get(message.id)?.(message.approved)
   try {
-    await execute(message.task)
+    if(message.type==='remove')await removeSession(message.dataDir,message.sessionID)
+    else await execute(message.task)
     if(process.connected) process.send?.({type:'finish'},()=>process.exit(0))
   } catch (error) {
-    if(process.connected) process.send?.({ type: 'finish', error: safeError(error, message.task.model) },()=>process.exit(1))
+    if(process.connected) process.send?.({ type: 'finish', error: message.type==='remove'?'无法清理会话记录，请稍后重试':safeError(error, message.task.model) },()=>process.exit(1))
   }
   if(!process.connected) process.exit(1)
 })

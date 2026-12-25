@@ -10,25 +10,12 @@ import { run, type EngineEvent, type Model } from '../src/engine/index.js'
 async function fixture(t: TestContext) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'waiter-agent-')))
   t.after(() => rm(root, {recursive:true, force:true}))
-  const directory = join(root, 'waiter-demo')
+  const directory = join(root, 'orbit-studio')
   const dataDir = join(root,'engine')
   await mkdir(directory)
   await writeFile(join(directory, 'README.md'), '# 待办清单示例\n\nMarker-Q')
   return { directory, dataDir, text:'分析这个项目' }
 }
-
-test('本地示例通过 OpenCode 读文件、流式输出，拒绝读取外部目录', async t=>{
-  const task=await fixture(t)
-  const model:Model={id:'demo',name:'演示',model:'demo',baseUrl:'',demo:true}
-  const events:EngineEvent[]=[]
-  const input={...task,model,signal:AbortSignal.timeout(30000), emit:(e:EngineEvent)=>events.push(e),approve:async()=>false}
-  await run(input)
-  assert.deepEqual(events.filter(e=>e.type==='tool').map(e=>[e.name,e.detail,e.status]),[['read','README.md','running'],['read','README.md','done']])
-  const deltas=events.filter(e=>e.type==='delta')
-  assert.ok(deltas.length>1)
-  assert.match(deltas.map(e=>e.text).join(''),/待办清单/)
-  await assert.rejects(run({...input,directory:task.dataDir}),/示例项目/)
-})
 
 test('兼容接口只发往指定本地端点，重启恢复上下文，验证批准、拒绝、停止和密钥隔离', async t=>{
   const task=await fixture(t)

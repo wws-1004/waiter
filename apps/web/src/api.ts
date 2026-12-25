@@ -6,9 +6,9 @@ export type Step={id:string;name:string;status:'running'|'done'|'error';detail:s
 export type Message={at:number;role:'user'|'assistant';id:string;text:string;steps:Step[];error?:string}
 export type Share={url:string;code:string;chatId:string;expires:number;draft?:string}
 export type Live={chatId:string;reply:Message;approvals:{id:string;description:string}[]}
-export type State={projects:Project[];models:Model[];chats:Chat[];live:Live|null;share:Share|null}
+export type State={capabilities?:{closeProject:boolean;phoneDelete:boolean};projects:Project[];models:Model[];chats:Chat[];live:Live|null;share:Share|null}
 export type FilePreview={path:string;content:string;language:string}
-export type Dialog='project'|'models'|'search'|'share'|'settings'|'rename'|'remove'|'permission'|null
+export type Dialog='project'|'models'|'search'|'share'|'settings'|'rename'|'remove'|'closeProject'|'permission'|null
 export async function api<T=unknown>(path:string,body?:unknown,method=body?'POST':'GET',token=''):Promise<T>{
  const res=await fetch('/api/'+path,{method,headers:{'X-Waiter':'1',...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'})
  const result=await res.json().catch(()=>null)

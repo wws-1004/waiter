@@ -1,3 +1,5 @@
+import type {Voice} from './Voice'
+import {Volume2,Square} from 'lucide-react'
 import {useState} from 'react'
 import {Check, ChevronDown, ChevronRight, Copy, FileText, LoaderCircle, Terminal, TriangleAlert} from 'lucide-react'
 import {lazy,Suspense} from 'react'
@@ -15,16 +17,19 @@ export function Tool({step:s}:{step:Step}){
  </button>
  {open&&<pre>{s.detail}</pre>}</div>
 }
-export function History({messages,modelCode,running=false,remote=false}:{messages:Message[];modelCode?:string;running?:boolean;remote?:boolean}){
+export function History({voice,messages,modelCode,running=false,remote=false}:{voice:Voice;messages:Message[];modelCode?:string;running?:boolean;remote?:boolean}){
  return <div className="history">{messages.map((m,i)=>{
   const live=running&&i===messages.length-1
-  return m.role==='user'?<div className="question" key={m.id}>{m.text}</div>:<article key={m.id}>
+  return m.role==='user'?<div className="question" key={m.id}>{/^\/read\s+/.test(m.text)?<><span className="mode-tag">只读</span>{m.text.replace(/^\/read\s+/,'')}</>:m.text}</div>:<article key={m.id}>
   <div className="author"><img src="/waiter.svg" alt=""/>Waiter{modelCode&&<span className="model-code ellipse" title={'请求模型 · '+modelCode}>{modelCode}</span>}{live&&<LoaderCircle className="spin"/>}</div>
   {m.steps.map(step=><Tool key={step.id} step={step}/>)}
   {live&&!m.text&&<div className="waiting">{m.steps.length?'正在处理工具结果':'正在思考'}<span>…</span></div>}
   {!!m.text&&<div className="md"><Suspense fallback={<div>{m.text}</div>}><MessageBody text={m.text} remote={remote}/></Suspense></div>}
   {m.error&&<div className="error"><TriangleAlert/>{m.error}</div>}
-  {!live&&!remote&&m.text&&<button className="icon copy" title="复制回复" onClick={()=>copy(m.text)}><Copy/></button>}
+  {!live&&m.text&&<div className="reply-actions">{!remote&&<button className="icon copy" title="复制回复" onClick={()=>copy(m.text)}><Copy/></button>}
+  <button className={'icon copy'+(voice.reading===m.id?' active':'')} title={voice.reading===m.id?'停止朗读':'朗读回复'} onClick={()=>voice.read(m)}>
+   {voice.reading===m.id?<Square fill="currentColor"/>:<Volume2/>}
+  </button></div>}
   </article>
  })}</div>
 }

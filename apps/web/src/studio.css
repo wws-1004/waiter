@@ -30,7 +30,52 @@ main{background:var(--bg);border-radius:20px 0 0 20px;border-left:1px solid var(
 .mark{position:relative;display:grid;place-items:center;width:60px;height:60px}
 .mark img{width:52px;filter:drop-shadow(0 7px 10px #7158b72a)}
 .greeting h1{font-size:29px;font-weight:580;margin:0;letter-spacing:-1.2px}
-.welcome,.compose-wrap,.history{max-width:770px}
+main{container-type:inline-size;--chat-width:1280px}
+.welcome,.compose-wrap,.history{max-width:var(--chat-width,1280px)}
+@media(min-width:761px){
+ .conversation,.bottom,.stage{padding-inline:clamp(24px,4cqi,72px)}
+ .conversation,.bottom{scrollbar-gutter:stable both-edges}
+ .history{padding-top:6px}
+ .welcome{max-width:1120px}
+ .bottom{padding-top:10px}
+}
+.history article{margin:17px 0 20px}
+.history .author{margin-bottom:7px}
+.history .md p{margin:6px 0}
+.question .mode-tag{display:inline-block;color:var(--accent);font-size:11px;font-weight:550;padding:0 6px;margin-right:8px;border-radius:6px;background:var(--bg);vertical-align:2px}
+.history .copy{height:26px;width:26px}
+.setup-steps{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+.setup-steps .secondary{color:var(--accent);border-color:var(--line)}
+.thread-row{display:flex;align-items:center;border-radius:9px}
+.thread-row.selected,.thread-row:hover{background:var(--hover)}
+.thread-row .nav.thread{flex:1;min-width:0;background:none}
+.row-more.icon{height:27px;width:27px;color:var(--faint);margin-right:2px}
+.row-more.icon:hover,.row-more.icon[data-state=open]{background:var(--bg);color:var(--ink)}
+.row-actions.popup{min-width:149px;padding:5px;border-radius:13px}
+.line.delete-action,.line.delete-action svg,.icon.delete-action{color:#cf4747}
+.line.delete-action:hover{background:color-mix(in srgb,#e54b4b 9%,transparent)}
+.confirm-name{display:block;overflow-wrap:anywhere;margin:0 0 8px}
+.dialog:has(.search-field){width:min(560px,calc(100vw - 28px));padding:16px}
+.dialog:has(.search-field) header{margin:0 2px 11px}
+.search-field{display:flex;align-items:center;gap:8px;background:var(--soft);color:var(--faint);padding:0 12px;border:1px solid transparent;border-radius:10px}
+.search-field:focus-within{border-color:var(--accent);background:var(--bg)}
+.dialog .search-field input[type=search]{border:none;color:var(--ink);padding:9px 0;background:transparent}
+.search-results{margin-top:10px;max-height:min(380px,52dvh);overflow-y:auto;overscroll-behavior:contain}
+.search-results .line{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(0,max-content);gap:10px;align-items:center;height:39px;padding:0 10px;font-size:13px}
+.search-results .line svg{width:15px;height:15px;color:var(--faint)}
+.search-results .line small{max-width:min(29vw,150px);font-size:12px;margin:0;text-align:right}
+.search-results .highlighted{background:var(--hover);color:var(--ink)}
+.search-results .note{text-align:center;padding:22px 0}
+@media(hover:none){
+ .row-more.icon,.project-row .create-chat{width:34px;height:36px}
+ .thread-row .nav.thread,.search-results .line{min-height:44px}
+}
+@media(max-width:480px){
+ .thread-row time{display:none}
+ .mobile .top{gap:5px;z-index:2}
+ .mobile .top small{display:none}
+ .mobile .approval{position:sticky;top:54px;z-index:2}
+}
 .composer{border-radius:24px;border-color:var(--border);padding:15px 14px 12px;box-shadow:var(--shadow)}
 .composer:focus-within{border-color:color-mix(in srgb,var(--border),var(--accent) 27%);box-shadow:0 4px 28px #3a277d0d,0 1px 3px #1b193305}
 .composer textarea{min-height:58px;font-size:15px;line-height:1.7;padding:2px 7px}
@@ -43,10 +88,10 @@ main{background:var(--bg);border-radius:20px 0 0 20px;border-left:1px solid var(
 .toolbar .send{margin-left:4px;width:32px;height:32px}
 .send:hover:not(:disabled),.primary:hover{background:#6441cb}
 .primary{background:#7552db}
-.detection button:hover,.presets .selected,.presets button.selected{color:var(--accent);background:var(--tint)}
+.presets .selected,.presets button.selected{color:var(--accent);background:var(--tint)}
 .suggestions{margin-top:18px;gap:8px}
 .suggestions button{font-size:13px;color:var(--mid);padding:8px 13px;border-radius:13px;box-shadow:none}
-.statusbar{font-size:11px;padding:0 23px 12px}
+
 .question{background:var(--tint);color:var(--ink);border-radius:19px 19px 5px 19px;padding:11px 17px}
 .author img{width:22px}
 .author .model-code{color:var(--mid);font-weight:400;font-size:12px;border-left:1px solid var(--border);padding-left:9px;line-height:1.25}
@@ -104,7 +149,7 @@ main{background:var(--bg);border-radius:20px 0 0 20px;border-left:1px solid var(
  .dialog footer{flex-wrap:wrap}
  .studio .line,.palette .line{min-height:40px}
  .history{font-size:14px}
- .statusbar{padding:0 14px 10px}
+
 }
 @media(max-height:580px){.mark{display:none}.greeting{margin-bottom:14px}.stage{padding:12px 22px}}
 .mobile .history{padding-bottom:200px}
@@ -112,3 +157,28 @@ main{background:var(--bg);border-radius:20px 0 0 20px;border-left:1px solid var(
 .handoff .toolbar{justify-content:space-between}
 .handoff .send{margin-left:auto}
 .mobile .handoff textarea{min-height:44px}
+
+.reply-actions{display:flex;align-items:center;gap:4px}
+.voice-panel{display:flex;align-items:center;gap:10px;background:var(--tint);color:var(--accent);padding:10px 12px;border-radius:14px;margin-bottom:8px;font-size:13px}
+.voice-panel>div{min-width:0;flex:1}
+.voice-panel strong{font-size:13px;font-weight:600}
+.voice-panel p,.voice-panel span{font-size:12px;color:var(--mid);margin:2px 0 0;line-height:1.55}
+.voice-panel .icon{color:var(--accent)}
+.voice-panel .icon svg{width:14px}
+.voice-panel .primary,.voice-panel .secondary{padding:6px 10px;font-size:13px}
+.toolbar .voice{border-radius:50%}
+.toolbar .voice svg{width:18px;height:18px}
+@container (max-width:480px){
+ .toolbar .policy span{display:none}
+ .toolbar .policy>svg:first-child{display:block}
+ .toolbar .policy>svg:last-child{display:none}
+ .toolbar .model{flex-shrink:1;min-width:0}
+ .toolbar .policy,.toolbar .add{flex-shrink:0}
+ .voice-panel{padding:8px;gap:6px}
+}
+@media(pointer:coarse){
+ .toolbar .voice,.reply-actions .copy{width:36px;height:36px}
+}
+.handoff .toolbar .voice{margin-left:auto}
+.handoff .toolbar .send{margin-left:4px}
+.mobile .history:has(+.handoff .voice-panel){padding-bottom:calc(50dvh + 16px)}

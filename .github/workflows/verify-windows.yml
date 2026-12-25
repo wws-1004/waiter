@@ -54,15 +54,9 @@ jobs:
               $url = "http://127.0.0.1:$($socket.LocalPort)"
               $health = Invoke-RestMethod "$url/api/health"
               if (!$health.ok -or (Invoke-WebRequest $url).StatusCode -ne 200) { throw 'Unhealthy service' }
-              $request = @{ projectId='demo'; modelId='demo'; text='read README' } | ConvertTo-Json
-              $task = Invoke-RestMethod "$url/api/run" -Method Post -Headers @{'X-Waiter'='1'} -Body $request -ContentType 'application/json'
-              for ($attempt=0; $attempt -lt 60; $attempt++) {
-                if (!(Invoke-RestMethod "$url/api/state").live) { break }
-                Start-Sleep -Seconds 1
-              }
-              $reply = (Invoke-RestMethod "$url/api/chats/$($task.id)").messages[-1]
-              if ($reply.error -or $reply.steps.status -notcontains 'done') { throw "Demo failed: $($reply.error)" }
-              Write-Host "Waiter started with $($health.engine) and read the sample file"
+              $state = Invoke-RestMethod "$url/api/state"
+              if ($state.models.Count -or $state.projects.Count) { throw 'Unexpected initial data' }
+              Write-Host "Waiter started with $($health.engine) and a clean workspace"
               return
             }
             throw 'Service startup timeout'

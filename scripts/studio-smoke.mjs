@@ -1,3 +1,4 @@
+import {fixture} from './fixture.mjs'
 import assert from 'node:assert/strict'
 import {mkdtemp,rm, mkdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -9,6 +10,7 @@ import {build} from '../dist/runtime/app.js'
 const dir=await mkdtemp(join(tmpdir(),'waiter-studio-'))
 const app=await build(dir,resolve('apps/web/dist'))
 const base=await app.listen({host:'127.0.0.1',port:0})
+const sample=await fixture(dir)
 let browser
 const post=async(path,data)=>{
  const r=await fetch(base+'/api/'+path,{method:'POST',headers:{'X-Waiter':'1','content-type':'application/json'},body:JSON.stringify(data)})
@@ -42,9 +44,11 @@ try{
    await page.waitForTimeout(350)
    await page.screenshot({path:join(process.env.SCREEN_DIR,name+'.png')})
  }
+ await post('projects',{path:sample.path})
+ await post('models',sample.connection)
  await p.goto(base)
- await p.getByTitle('切换项目').filter({hasText:'waiter-demo'}).waitFor()
- await p.getByLabel('任务内容').fill('先梳理项目的技术栈和关键目录，再列出下一步建议。')
+ await p.getByTitle('切换项目').filter({hasText:'orbit-studio'}).waitFor()
+ await p.getByLabel('任务内容').fill('/read 先梳理项目的技术栈和关键目录，再列出下一步建议。')
  await click('发送任务')
  await p.getByTitle('复制回复').waitFor({timeout:40000})
  const chat=(await (await fetch(base+'/api/state')).json()).chats[0]
@@ -89,6 +93,7 @@ try{
  await phone.getByPlaceholder('6 位配对码').fill(share.code)
  await phone.getByText('配对查看').click()
  await phone.locator('.mobile .history').waitFor()
+ assert.equal(await phone.getByTitle('删除会话').count(),0)
  await phone.locator('textarea').fill('可以按优先级整理成一份清单吗？')
  await screenshot(phone,'phone')
  await phone.getByTitle('送到电脑').click()
@@ -110,4 +115,4 @@ try{
  await p.getByTitle('工具权限').filter({hasText:'帮我批准'}).waitFor()
  assert.deepEqual(issues,[])
  console.log('PASS goal, skills, sketch, DOCX, PDF, Figma fixture, mobile handoff, scoped permissions')
-}finally{await browser?.close();await app.close();await rm(dir,{recursive:true,force:true})}
+}finally{sample.close();await browser?.close();await app.close();await rm(dir,{recursive:true,force:true})}

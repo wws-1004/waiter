@@ -85,7 +85,7 @@ export class Share {
     if(this.active?.info.chatId===chatId)delete this.active.info.draft
   }
 
-  async start(chatId: string, snapshot: () => unknown, notify:()=>void=()=>{}): Promise<ShareInfo> {
+  async start(chatId: string, snapshot: () => unknown, notify:()=>void=()=>{}, remove?:()=>Promise<unknown>): Promise<ShareInfo> {
     if (this.starting) throw new Error('正在启动分享，请稍后再试')
     this.starting = true
     try {
@@ -152,6 +152,20 @@ export class Share {
         if(current.info.draft)return reply.code(409).send({error:'上一条草稿仍在等待电脑确认'})
         current.info.draft=draft
         notify()
+        return {ok:true}
+      })
+
+      // A host can explicitly grant deletion of this single chat. Never accept an ID.
+      if (remove) app.delete('/api/view',async (request,reply)=>{
+        if(!current.token || !matches(request.headers.authorization,'Bearer '+current.token))
+          return reply.code(401).send({error:'请先配对'})
+        try { await remove() }
+        catch { return reply.code(409).send({error:'无法删除，请确认会话已停止后重试'}) }
+        current.token=undefined
+        current.pairBy=0
+        reply.raw.once('finish',()=>{
+          if(this.active===current)void this.stop().then(notify)
+        })
         return {ok:true}
       })
 

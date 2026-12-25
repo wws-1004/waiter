@@ -1,3 +1,4 @@
+import {fixture} from './fixture.mjs'
 // 使用安装包中实际携带的 Node 与 DLL/动态库，在隔离目录跑一轮模拟工具调用。
 import assert from 'node:assert/strict'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -13,6 +14,7 @@ const { build } = await import(pathToFileURL(join(host, 'app.js')).href)
 // On Windows the runner's TEMP may use an 8.3 alias. Exercise the canonical
 // user directory the desktop application receives from the OS.
 const data = await realpath(await mkdtemp(join(tmpdir(), 'waiter-host-')))
+const sample=await fixture(data)
 try {
   const server = await build(data, web)
   const request = async (url, payload) => {
@@ -23,20 +25,25 @@ try {
   try {
     assert((await readFile(join(web, 'index.html'))).length > 0)
     assert.equal((await request('/api/health')).ok, true)
-    const {id} = await request('/api/run',{ projectId:'demo',modelId:'demo',text:'分析项目结构' })
+    const initial=await request('/api/state')
+    assert.equal(initial.projects.length+initial.models.length,0)
+    const project=await request('/api/projects',{path:sample.path})
+    const model=await request('/api/models',sample.connection)
+    const {id} = await request('/api/run',{ projectId:project.id,modelId:model.id,text:'/read 分析项目结构' })
     const deadline = Date.now() + 50000
     while ((await request('/api/state')).live) {
-      if (Date.now() > deadline) throw new Error('本地演示超时')
+      if (Date.now() > deadline) throw new Error('读取项目超时')
       await delay(100)
     }
     const message = (await request('/api/chats/' + id)).messages.at(-1)
     assert(!message.error,message.error)
-    assert(message.text.length)
+    assert.match(message.text,/Orbit Studio/)
     assert(message.steps.some(s => s.status === 'done'))
     console.log('Waiter · Node',process.version,'· OpenCode 离线工具调用通过')
   } finally {
     await server.close()
   }
 } finally {
+  sample.close()
   await rm(data, { force:true,recursive:true })
 }

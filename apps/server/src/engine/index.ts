@@ -8,7 +8,6 @@ export type Model = {
   model: string
   baseUrl: string
   apiKey?: string
-  demo?: boolean
 }
 export type EngineEvent =
   | { type: 'delta'; text: string }
@@ -31,6 +30,7 @@ interface Input extends Task {
 }
 export type ToWorker =
   | { type: 'start'; task: Task }
+  | { type: 'remove'; dataDir: string; sessionID: string }
   | { type: 'cancel' }
   | { type: 'decision'; id: string; approved: boolean }
 export type FromWorker = EngineEvent | { type: 'finish'; error?: string }
@@ -38,8 +38,16 @@ export type FromWorker = EngineEvent | { type: 'finish'; error?: string }
 // 每次运行都在独立的 Node 进程里加载 SDK，避免读取用户已有的 OpenCode
 // 账号、插件或 API Key。通过 IPC 传递设置，命令行和子进程环境不含密钥。
 export async function run({ signal, emit, approve, ...task }: Input): Promise<void> {
+  return dispatch({ type: 'start', task }, task.dataDir, signal, emit, approve)
+}
+
+export function removeSession(dataDir:string, sessionID:string) {
+  return dispatch({type:'remove', dataDir, sessionID}, dataDir, AbortSignal.timeout(30000), ()=>{}, async()=>false)
+}
+
+async function dispatch(command: ToWorker, dataDir: string, signal: AbortSignal, emit: Input['emit'], approve: Input['approve']) {
   signal.throwIfAborted()
-  const home = resolve(task.dataDir, 'opencode')
+  const home = resolve(dataDir, 'opencode')
   const temp = join(home, 'tmp')
   await mkdir(temp, { recursive: true, mode: 0o700 })
   signal.throwIfAborted()
@@ -100,6 +108,6 @@ export async function run({ signal, emit, approve, ...task }: Input): Promise<vo
       else if (!result || result.error) fail(new Error(result?.error || 'OpenCode 进程意外退出'))
       else done()
     })
-    send({ type: 'start', task })
+    send(command)
   })
 }

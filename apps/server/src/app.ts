@@ -4,9 +4,9 @@ import {z} from 'zod'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import type {ServerResponse} from 'node:http'
-import {run,type Model} from './engine/index.js'
+import {run,removeSession,type Model} from './engine/index.js'
 import {browse,roots,openDirectory,readText,listFiles} from './workspace.js'
-import {Store,demo,msg,type Project,type Chat,type Message} from './store.js'
+import {Store,msg,type Project,type Chat,type Message} from './store.js'
 import {Share} from './share.js'
 
 class Problem extends Error {
@@ -80,21 +80,41 @@ export async function build(dataDir:string,webRoot:string){
  }
  const project=(key:string)=>must<Project>('project',key)
  const chat=(key:string)=>must<Chat>('chat',key)
- const model=(key:string)=>key==='demo'?demo:must<Model>('model',key)
+ const model=(key:string)=>must<Model>('model',key)
+ const deleting=new Set<string>()
+ function ensureIdle(id:string){
+  if(active?.chatId===id)throw new Problem('请先停止正在运行的会话',409)
+  if(deleting.has(id))throw new Problem('正在删除会话，请稍候',409)
+ }
+ async function deleteChat(key:string,phone=false){
+  const target=chat(key)
+  ensureIdle(key)
+  deleting.add(key)
+  try {
+   if(target.engineId)await removeSession(join(db.dir,'engine'),target.engineId)
+   db.remove('chat',key)
+   if(!phone&&share.info()?.chatId===key)await share.stop()
+   notify('change')
+   return {ok:true}
+  }finally{deleting.delete(key)}
+ }
  const publicChat=({engineId,...c}:Chat)=>c
  const snapshot=(key:string)=>{
   const {title,modelId,modelName,modelCode,updated}=chat(key)
-  const code = modelId==='demo' ? undefined : modelCode ?? db.get<Model>('model',modelId)?.model
+  const code = modelCode ?? db.get<Model>('model',modelId)?.model
   const messages=db.messages(key)
   if(active?.chatId===key)messages.push(active.reply)
   return {title,modelName,modelCode:code,updated,running:active?.chatId===key,messages:messages.map(({steps,...m})=>({...m,steps:steps.map(s=>({...s,detail:''}))}))}
  }
- app.get('/api/health',async()=>({ok:true,engine:'@opencode/sdk',version:'0.1.1'}))
- app.get('/api/state',async()=>({
-  projects:db.all<Project>('project'),chats:db.all<Chat>('chat').map(publicChat),
-  models:[demo,...db.all<Model>('model').map(m=>({...m,hasKey:db.keys.has(m.id)}))],
-  live:live(),share:share.info()
- }))
+ app.get('/api/health',async()=>({ok:true,engine:'@opencode/sdk',version:'0.1.2'}))
+ app.get('/api/state',async()=>{
+  // Old sample records stay on disk. Never expose them as selectable workspaces.
+  const projects=db.all<Project>('project').filter(p=>p.id!=='demo'&&!p.closed)
+  const ids=new Set(projects.map(p=>p.id))
+  return {projects,chats:db.all<Chat>('chat').filter(c=>ids.has(c.projectId)&&c.modelId!=='demo').map(publicChat),
+   models:db.all<Model>('model').map(m=>({...m,hasKey:db.keys.has(m.id)})),live:live(),share:share.info(),
+   capabilities:{closeProject:true,phoneDelete:true}}
+ })
  app.get('/api/events',async(req,res)=>{
   res.hijack()
   const stream=res.raw
@@ -111,25 +131,26 @@ export async function build(dataDir:string,webRoot:string){
  app.post('/api/projects',async req=>{
   const {path}=z.object({path:directory}).parse(req.body)
   const found=await fileOp(openDirectory(path))
-  const item=db.all<Project>('project').find(p=>p.path===found.path)||{...found,id:randomUUID()}
+  const item:Project=db.all<Project>('project').find(p=>p.id!=='demo'&&p.path===found.path)||{...found,id:randomUUID()}
+  delete item.closed
   db.put('project',item);notify('change');return item
+ })
+ app.delete<{Params:{id:string}}>('/api/projects/:id',async req=>{
+  const p=project(req.params.id)
+  if(active&&chat(active.chatId).projectId===p.id)throw new Problem('请先停止项目中运行的会话',409)
+  db.put('project',{...p,closed:true})
+  const shared=share.info()
+  if(shared&&db.get<Chat>('chat',shared.chatId)?.projectId===p.id)await share.stop()
+  notify('change')
+  return {ok:true}
  })
  app.get<{Params:{id:string}}>('/api/projects/:id/files',async(req)=>{
   const root=project(req.params.id)
   const {path,read}=z.object({path:z.string().max(3000).default(''),read:z.string().optional()}).parse(req.query)
   return read==='1'?fileOp(readText(root.path,path)):fileOp(listFiles(root.path,path))
  })
- app.post('/api/ollama',async()=>{
-  try {
-   const response=await fetch('http://127.0.0.1:11434/api/tags',{redirect:'error',signal:AbortSignal.timeout(4000)})
-   if(!response.ok)throw Error()
-   const data=z.object({models:z.array(z.object({name:z.string()}))}).parse(await response.json())
-   return {models:data.models.map(m=>m.name).filter(n=>!/(?:-|:)cloud$/i.test(n)).slice(0,200)}
-  } catch {throw new Problem('未检测到本机 Ollama，请确认已安装并启动服务。')}
- })
  app.post('/api/models',async(req)=>{
   const {apiKey,...m}=modelSchema.parse(req.body)
-  if(m.id==='demo')throw new Problem('不能修改演示模型')
   if(m.id&&active&&chat(active.chatId).modelId===m.id)throw new Problem('请等待当前任务完成')
   const old=m.id?model(m.id):null
   const next={...m,id:m.id||randomUUID()}
@@ -142,19 +163,16 @@ export async function build(dataDir:string,webRoot:string){
  })
  app.delete<{Params:{id:string}}>('/api/models/:id',async(req)=>{
   const key=req.params.id
-  if(key==='demo'||(active&&chat(active.chatId).modelId===key))throw new Problem('此连接正在使用')
+  if(active&&chat(active.chatId).modelId===key)throw new Problem('此连接正在使用')
   db.remove('model',key);notify('change');return {ok:true}
  })
  app.get<{Params:{id:string}}>('/api/chats/:id',async req=>({chat:publicChat(chat(req.params.id)),messages:db.messages(req.params.id)}))
  app.patch<{Params:{id:string}}>('/api/chats/:id',async req=>{
   const current=chat(req.params.id)
+  if(deleting.has(current.id))throw new Problem('会话正在删除',409)
   db.put('chat',{...current,title:z.object({title:label}).parse(req.body).title});notify('change');return {ok:true}
  })
- app.delete<{Params:{id:string}}>('/api/chats/:id',async req=>{
-  if(active?.chatId===req.params.id)throw new Problem('请先停止任务')
-  if(share.info()?.chatId===req.params.id)await share.stop()
-  db.remove('chat',req.params.id);notify('change');return {ok:true}
- })
+ app.delete<{Params:{id:string}}>('/api/chats/:id',async req=>deleteChat(req.params.id))
  async function perform(task:Active,c:Chat,p:Project,m:Model,text:string){
   const {reply,pending,cancel}=task
   const timeout=setTimeout(()=>cancel.abort('timeout'),20*60*1000)
@@ -192,19 +210,20 @@ export async function build(dataDir:string,webRoot:string){
   const input=z.object({chatId:id.optional(),projectId:id,modelId:id,text:z.string().trim().min(1).max(32000)}).parse(req.body)
   const p=project(input.projectId)
   const m=model(input.modelId)
-  if(m.demo&&p.id!=='demo')throw new Problem('演示仅可使用示例项目。请先连接模型。')
+  if(p.closed||p.id==='demo')throw new Problem('请先打开项目')
   const c:Chat=input.chatId?chat(input.chatId):{
-   id:randomUUID(),projectId:p.id,modelId:m.id,modelName:m.name,updated:Date.now(),title:input.text.split('\n')[0].slice(0,46)}
+   id:randomUUID(),projectId:p.id,modelId:m.id,modelName:m.name,updated:Date.now(),title:input.text.replace(/^\/read\s+/,'').split('\n')[0].slice(0,46)}
   if(c.projectId!==p.id||c.modelId!==m.id)throw new Problem('切换项目或模型后请新建任务')
   if(active)throw new Problem('已有任务运行中，请先等待或停止',409)
-  if(!m.demo)c.modelCode=m.model
+  if(deleting.has(c.id))throw new Problem('会话正在删除',409)
+  c.modelCode=m.model
   c.updated=Date.now();db.put('chat',c)
   db.append(c.id,msg('user',input.text))
   const task:Active={chatId:c.id,cancel:new AbortController(),reply:msg('assistant'),pending:new Map()}
   active=task
   notify('change')
   task.done=perform(task,c,p,m,input.text)
-  return publicChat(c)
+  return {...publicChat(c),replyId:task.reply.id}
  })
  app.post('/api/stop',async(req)=>{
   const {chatId}=z.object({chatId:id}).parse(req.body)
@@ -219,9 +238,12 @@ export async function build(dataDir:string,webRoot:string){
   return {ok:true}
  })
  app.post('/api/share',async(req)=>{
-  const {chatId}=z.object({chatId:id}).parse(req.body)
-  chat(chatId)
-  const info=await share.start(chatId,()=>snapshot(chatId),()=>notify('change'))
+  const {chatId,allowDelete}=z.object({chatId:id,allowDelete:z.boolean().default(false)}).parse(req.body)
+  const target=chat(chatId)
+  if(project(target.projectId).closed||deleting.has(chatId))throw new Problem('会话不可用')
+  const info=await share.start(chatId,()=>({...snapshot(chatId),allowDelete}),()=>notify('change'),
+   allowDelete?()=>deleteChat(chatId,true):undefined)
+  if(!db.get('chat',chatId)||project(target.projectId).closed){await share.stop();throw new Problem('会话不可用')}
   notify('change');return info
  })
  app.post('/api/share/draft/clear',async req=>{

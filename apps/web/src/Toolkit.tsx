@@ -13,7 +13,7 @@ function Panel({name,children,close}:{name:string;children:ReactNode;close:()=>v
 function FigmaMark(){
  return <svg viewBox="0 0 20 25" aria-hidden="true"><path d="M10 1H6a4 4 0 0 0 0 8h4" fill="#f24e1e"/><path d="M10 1h4a4 4 0 0 1 0 8h-4" fill="#ff7262"/><path d="M10 9H6a4 4 0 0 0 0 8h4" fill="#a259ff"/><circle cx="14" cy="13" r="4" fill="#1abcfe"/><path d="M10 17H6a4 4 0 1 0 4 4" fill="#0acf83"/></svg>
 }
-export function PermissionPicker({auto,enable,full,unlock,demo,reading}:{auto:boolean;enable:(v:boolean)=>void;full:boolean;unlock:(v:boolean)=>void;demo:boolean;reading:boolean}){
+export function PermissionPicker({auto,enable,full,unlock,reading}:{auto:boolean;enable:(v:boolean)=>void;full:boolean;unlock:(v:boolean)=>void;reading:boolean}){
  const [open,set]=useState(false)
  const [warning,warn]=useState(false)
  const active=full?2:auto?1:0
@@ -28,10 +28,10 @@ export function PermissionPicker({auto,enable,full,unlock,demo,reading}:{auto:bo
    unlock(false);enable(i===1)
  }
  return <><Popover.Root open={open} onOpenChange={set}><Popover.Trigger asChild>
- <button title="工具权限" className={'control policy'+(full?' danger':'')}><ShieldCheck/><span>{reading?'只读分析':demo?'演示权限':choices[active].title}</span><ChevronDown/></button>
+ <button title="工具权限" className={'control policy'+(full?' danger':'')}><ShieldCheck/><span>{reading?'只读分析':choices[active].title}</span><ChevronDown/></button>
  </Popover.Trigger><Popover.Portal><Popover.Content className="popup permit-menu" side="top" align="start" collisionPadding={12} sideOffset={8}>
  <small>如何批准 Waiter 的操作？<button onClick={()=>{set(false);show('permission')}}>了解更多</button></small>
- {demo?<p className="note">演示仅可读取示例 README。选用真实模型后可设置权限。</p>:choices.map((item,i)=>
+ {choices.map((item,i)=>
  <button key={item.title} className={'pick-line'+(i===2?' danger':'')} onClick={()=>choose(i)}>
  <item.icon/><span>{item.title}<small>{item.text}</small></span>{active===i&&<Check/>}</button>)}
  </Popover.Content></Popover.Portal></Popover.Root>
@@ -45,7 +45,7 @@ export function PermissionPicker({auto,enable,full,unlock,demo,reading}:{auto:bo
 
 type Props={
  draft:string;write:(t:string)=>void;goal:string;setGoal:(g:string)=>void;add:(files:FilePreview[])=>void
- transcript:string;mobile?:boolean;demo?:boolean;project:string;plugins?:boolean;closePlugins?:()=>void
+ transcript:string;mobile?:boolean;project:string;plugins?:boolean;closePlugins?:()=>void
 }
 type Skill={name:string;text:string}
 function savedSkills():Skill[]{try{return JSON.parse(localStorage.getItem('waiter.skills')||'[]')}catch{return []}}
@@ -56,7 +56,7 @@ const plugins=[
  {id:'pdf',name:'PDF',icon:FileBox,summary:'在本机读取 PDF 文本',color:'#e56356'},
  {id:'notes',name:'笔记',icon:BookOpen,summary:'编写或下载 Markdown',color:'#d6922b'}
 ] as const
-export function Toolkit({draft,write,goal,setGoal,add,transcript,mobile,demo,project,plugins:external,closePlugins}:Props){
+export function Toolkit({draft,write,goal,setGoal,add,transcript,mobile,project,plugins:external,closePlugins}:Props){
  const [open,menu]=useState(false),[view,set]=useState<View>(),[a,A]=useState(''),[b,B]=useState(''),[loading,busy]=useState(false)
  const [skills,save]=useState(savedSkills)
  const [paths,draw]=useState<string[]>([])
@@ -108,10 +108,10 @@ export function Toolkit({draft,write,goal,setGoal,add,transcript,mobile,demo,pro
  const actions=[
    {icon:Paperclip,name:'添加文件',info:'⌘ U',run:()=>pick('text')},
    {icon:Folder,name:'导入文件夹',info:'最多 12 个文本文件',run:()=>pick('folder')},
-   ...(!mobile?[{icon:FileText,name:'引用项目文件',info:'从当前项目选择',run:()=>ui.setState({files:true,side:innerWidth>760&&ui.getState().side})},
+   ...(!mobile&&project?[{icon:FileText,name:'引用项目文件',info:'从当前项目选择',run:()=>ui.setState({files:true,side:innerWidth>760&&ui.getState().side})},
    {icon:Target,name:'目标',info:goal?'编辑项目目标':'跟随此项目的对话',run:()=>enter('goal')}]:[]),
-   {icon:Lightbulb,name:'计划',info:'先拆解步骤和验收标准',run:()=>{write((demo?'':'/read ')+'请先制定计划，列出具体步骤、依赖、风险和验收标准，暂不修改文件。\n'+draft.replace(/^\/read\s*/,''))}},
-   ...(!demo?[{icon:ScanSearch,name:'只读分析',info:'禁用命令和写入',run:()=>write('/read '+draft.trimStart().replace(/^\/read\s*/,''))}]:[]),
+   {icon:Lightbulb,name:'计划',info:'先拆解步骤和验收标准',run:()=>{write('/read '+'请先制定计划，列出具体步骤、依赖、风险和验收标准，暂不修改文件。\n'+draft.replace(/^\/read\s*/,''))}},
+   {icon:ScanSearch,name:'只读分析',info:'禁用命令和写入',run:()=>write('/read '+draft.trimStart().replace(/^\/read\s*/,''))},
    {icon:ListChecks,name:'录制技能',info:'保存指令，随时复用',run:()=>enter('skills')},
    {icon:PenTool,name:'绘图',info:'附加一张 SVG 草图',run:()=>enter('sketch')}
  ]
